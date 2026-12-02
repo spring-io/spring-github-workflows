@@ -47,7 +47,7 @@ on:
 
 jobs:
   update-release-train-versions:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.COMMERCIAL && 'ubuntu-latest-2-8-usw1' || 'ubuntu-latest' }}
     steps:
       # A re-run checks out the commit which triggered the original attempt, not the current branch head.
       # Therefore, the version bump already pushed by the previous attempt is not seen: the dependency upgrade issues
