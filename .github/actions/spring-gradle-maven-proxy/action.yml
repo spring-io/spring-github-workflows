@@ -21,4 +21,4 @@ runs:
         mkdir -p "$initDir"
         cp "$GITHUB_ACTION_PATH/maven-proxy.init.gradle" "$initDir/"
 
-        echo "MAVEN_PROXY_URL=${{ env.COMMERCIAL && 'https://usw1.packages.broadcom.com/artifactory/spring-maven-virtual/' || 'https://repo.spring.io/artifactory/libs-release-remote/' }}" >> $GITHUB_ENV
+        echo "MAVEN_PROXY_URL=${{ env.COMMERCIAL && 'https://usw1.packages.broadcom.com/artifactory/repo1' || 'https://repo.spring.io/artifactory/libs-release-remote' }}" >> $GITHUB_ENV
