@@ -5,6 +5,10 @@ name: Update Release Train Dependency Versions
 # The release branches are updated to release train dependencies as is since they are not built until the release train itself.
 # On a hotfix branch (version 'X.Y.Z.N'), the hotfix versions of the release train dependencies are preferred, if any.
 # The rest of the release train dependencies on a hotfix development branch are updated to their '-INTERNAL-SNAPSHOT' versions.
+# The '-INTERNAL-SNAPSHOT' version is used only if it is present in the 'spring-enterprise-maven-dev-local' Artifactory repository:
+# not every project produces internal snapshots, so the regular '-SNAPSHOT' (from OSS Artifactory) is used otherwise.
+# The artifact to check is the first '[libraries]' entry of the version catalog which refers to the respective version key.
+# This check requires 'ARTIFACTORY_USERNAME' and 'ARTIFACTORY_PASSWORD' secrets; without them, the regular '-SNAPSHOT' is used.
 # The limitation of this workflow is only for Gradle projects with Version Catalog (TOML).
 # Since the version bump is committed directly (no PR involved), a closed, milestoned issue is created per updated dependency,
 # so the upgrade still shows up in the release notes, the same way as a labeled Dependabot PR would.
@@ -34,6 +38,12 @@ on:
     secrets:
       GH_ACTIONS_REPO_TOKEN:
         required: true
+      ARTIFACTORY_USERNAME:
+        description: 'The username for the commercial Artifactory to check for -INTERNAL-SNAPSHOT dependencies'
+        required: false
+      ARTIFACTORY_PASSWORD:
+        description: 'The password for the commercial Artifactory to check for -INTERNAL-SNAPSHOT dependencies'
+        required: false
 
 jobs:
   update-release-train-versions:
@@ -73,7 +83,60 @@ jobs:
           SNAPSHOT: ${{ steps.compute-version.outputs.snapshot }}
           INTERNAL: ${{ contains(steps.compute-version.outputs.version, '-INTERNAL-SNAPSHOT') }}
           MILESTONE: ${{ steps.compute-version.outputs.version }}
+          ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
+          ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
         run: |
+          # >>> probe functions
+          # Print the 'group:artifact' of the first '[libraries]' entry in the version catalog referring to the version key
+          libraryModule() {
+            local entry module group name
+            entry=$(awk -v key="$1" '
+              /^[[:space:]]*#/ { next }
+              /^[[:space:]]*\[/ { inLibraries = ($0 ~ /^[[:space:]]*\[libraries\]/); next }
+              inLibraries && $0 ~ ("version([.]ref[[:space:]]*=|[[:space:]]*=[[:space:]]*[{][[:space:]]*ref[[:space:]]*=)[[:space:]]*\"" key "\"") { print; exit }
+            ' "$TOML_FILE")
+            [ -z "$entry" ] && return
+            module=$(echo "$entry" | sed -nE 's/.*[{,][[:space:]]*module[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p')
+            if [ -z "$module" ]; then
+              group=$(echo "$entry" | sed -nE 's/.*[{,][[:space:]]*group[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p')
+              name=$(echo "$entry" | sed -nE 's/.*[{,][[:space:]]*name[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p')
+              [ -n "$group" ] && [ -n "$name" ] && module="$group:$name"
+            fi
+            echo "$module"
+          }
+
+          # Return 0 if the '-INTERNAL-SNAPSHOT' of the version is present for the version key artifact, 1 otherwise (or no credentials).
+          # If there is no '[libraries]' entry for the version key to check, the '-INTERNAL-SNAPSHOT' is assumed to be present.
+          # Any unexpected Artifactory response (e.g. bad credentials) fails the step instead of silently falling back to '-SNAPSHOT'.
+          internalSnapshotExists() {
+            local repo='https://usw1.packages.broadcom.com/artifactory/api/storage/spring-enterprise-maven-dev-local'
+            local module path status
+            if [ -z "$ARTIFACTORY_USERNAME" ] || [ -z "$ARTIFACTORY_PASSWORD" ]; then
+              echo "::warning title=Cannot check $1::No Artifactory credentials to check for '$2-INTERNAL-SNAPSHOT', using '$2-SNAPSHOT'"
+              return 1
+            fi
+            module=$(libraryModule "$1")
+            if [ -z "$module" ]; then
+              echo "::warning title=Cannot check $1::No '[libraries]' entry for '$1' to check for '$2-INTERNAL-SNAPSHOT', using it as is"
+              return 0
+            fi
+            path="${module%%:*}"
+            path="${path//.//}/${module#*:}"
+            status=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --retry-all-errors --connect-timeout 10 --max-time 30 -u "$ARTIFACTORY_USERNAME:$ARTIFACTORY_PASSWORD" "$repo/$path/$2-INTERNAL-SNAPSHOT")
+            case "$status" in
+              200) return 0 ;;
+              404)
+                echo "::notice title=No internal snapshot for $1::'$2-INTERNAL-SNAPSHOT' is not found in Artifactory, using '$2-SNAPSHOT'"
+                return 1
+                ;;
+              *)
+                echo "::error title=Cannot check $1::Unexpected HTTP status '$status' for '$repo/$path/$2-INTERNAL-SNAPSHOT'"
+                exit 1
+                ;;
+            esac
+          }
+          # <<< probe functions
+
           # The hotfix version is 'X.Y.Z.N', with an optional '-SNAPSHOT' or '-INTERNAL-SNAPSHOT' suffix
           BASE_VERSION=${MILESTONE%-INTERNAL-SNAPSHOT}
           BASE_VERSION=${BASE_VERSION%-SNAPSHOT}
@@ -115,11 +178,17 @@ jobs:
             # Having release train dependencies as snapshots in dev branch is a good practice for early feedback loop about regressions.
             # On a hotfix branch, only the hotfix ('X.Y.Z.N') dependency versions get the '-SNAPSHOT' suffix:
             # a regular dependency version is not produced by a hotfix line, so its '-INTERNAL-SNAPSHOT' is used instead.
+            # The '-INTERNAL-SNAPSHOT' is used only if present in Artifactory, otherwise the regular '-SNAPSHOT' is used:
+            # not every project produces an internal snapshot for this version.
             # On a release branch, the release train version (including its own milestone/RC suffix, if any) is used as is.
             if [ "$SNAPSHOT" = "true" ]; then
               newVersion=${newVersion%-*}
               if [ "$INTERNAL" = "true" ] || { [ "$HOTFIX" = "true" ] && ! [[ $newVersion =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; }; then
-                newVersion="$newVersion-INTERNAL-SNAPSHOT"
+                if internalSnapshotExists "$tomlKey" "$newVersion"; then
+                  newVersion="$newVersion-INTERNAL-SNAPSHOT"
+                else
+                  newVersion="$newVersion-SNAPSHOT"
+                fi
               else
                 newVersion="$newVersion-SNAPSHOT"
               fi
