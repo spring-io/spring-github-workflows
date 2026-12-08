@@ -245,7 +245,12 @@ jobs:
 
       # Create GH issues for the dependency upgrades when we update in the release branch.
       # Done only after a successful push: a failed run must not leave issues behind which the next run would duplicate.
-      # An issue with the same title already present in the milestone is skipped as well.
+      # An issue with the same title already present in the milestone is skipped as well (or only closed, if still open).
+      # Several of these workflows are typically run in parallel for different branches with the same token,
+      # so the GitHub secondary rate limit for content creation might be exceeded.
+      # In that case 'gh issue create' may silently produce no issue URL (with exit code 0), so its output is validated instead.
+      # Every failed create/close is retried after a back-off of at least a minute (with a jitter to not hit the limit again in lockstep
+      # with other runs), re-checking the milestone first since the issue might have been created regardless of the failure.
       - name: Create Dependency Upgrade Issues
         if: steps.compute-version.outputs.snapshot != 'true' && steps.update-versions.outputs.upgrade-titles != ''
         env:
@@ -254,18 +259,49 @@ jobs:
           DEPENDENCY_UPGRADE_LABEL: ${{ inputs.dependency-upgrade-label }}
           UPGRADE_TITLES: ${{ steps.update-versions.outputs.upgrade-titles }}
         run: |
-          existingTitles=$(gh issue list --milestone "$MILESTONE" --state all --limit 1000 --json title --jq '.[].title')
+          existingIssues() {
+            gh issue list --milestone "$MILESTONE" --state all --limit 1000 --json url,title,state
+          }
+
+          existing=$(existingIssues)
+          failedTitles=()
 
           while IFS= read -r title; do
             [ -z "$title" ] && continue
-            if grep -Fxq -- "$title" <<< "$existingTitles"; then
-              echo "::notice title=Issue exists::'$title' is already present in the $MILESTONE milestone"
-              continue
-            fi
-            issueUrl=$(gh issue create \
-              --title "$title" \
-              --body "" \
-              --label "$DEPENDENCY_UPGRADE_LABEL" \
-              --milestone "$MILESTONE")
-            gh issue close "$issueUrl" --reason completed
+            done=false
+            for attempt in 1 2 3 4 5; do
+              issue=$(jq -r --arg t "$title" 'map(select(.title == $t)) | first // empty | "\(.state) \(.url)"' <<< "$existing")
+              if [ "${issue%% *}" = "CLOSED" ]; then
+                echo "::notice title=Issue exists::'$title' is already present in the $MILESTONE milestone"
+                done=true
+                break
+              elif [ -n "$issue" ]; then
+                issueUrl=${issue#* }
+              else
+                issueUrl=$(gh issue create \
+                  --title "$title" \
+                  --body "" \
+                  --label "$DEPENDENCY_UPGRADE_LABEL" \
+                  --milestone "$MILESTONE") || true
+              fi
+
+              if [[ $issueUrl =~ ^https://github\.com/.+/issues/[0-9]+$ ]] && gh issue close "$issueUrl" --reason completed; then
+                done=true
+                break
+              fi
+
+              delay=$((60 * attempt + RANDOM % 30))
+              echo "::warning title=Issue not created::Attempt $attempt for '$title' failed (possibly a rate limit), retrying in ${delay}s"
+              sleep $delay
+              existing=$(existingIssues) || true
+            done
+
+            [ "$done" = "true" ] || failedTitles+=("$title")
           done <<< "$UPGRADE_TITLES"
+
+          if [ ${#failedTitles[@]} -gt 0 ]; then
+            for title in "${failedTitles[@]}"; do
+              echo "::error title=Issue not created::'$title' issue has to be created (and closed) manually in the $MILESTONE milestone"
+            done
+            exit 1
+          fi
