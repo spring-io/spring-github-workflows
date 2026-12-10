@@ -125,12 +125,6 @@ jobs:
         with:
           version: ${{ env.MILESTONE }}
 
-      - name: Update Spring IO website for new version
-        if: ${{ env.HOTFIX != 'true' }}
-        uses: spring-io/spring-github-workflows/.github/actions/spring-website-project-version-update@main
-        with:
-          newVersion: ${{ env.MILESTONE }}
-
       - name: Announce Release in Chat
         if: ${{ vars.COMMERCIAL != 'true' && env.CHAT_WEBHOOK_URL }}
         uses: spring-io/spring-release-actions/announce-on-gchat@0.0.9
