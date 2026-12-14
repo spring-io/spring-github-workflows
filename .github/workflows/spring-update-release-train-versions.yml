@@ -12,6 +12,7 @@ name: Update Release Train Dependency Versions
 # The limitation of this workflow is only for Gradle projects with Version Catalog (TOML).
 # Since the version bump is committed directly (no PR involved), a closed, milestoned issue is created per updated dependency,
 # so the upgrade still shows up in the release notes, the same way as a labeled Dependabot PR would.
+# The workflow also works on an OSS development branch, where the release train dependencies are updated to their plain '-SNAPSHOT' versions and no issues are created.
 
 on:
   workflow_call:
@@ -251,6 +252,7 @@ jobs:
       # In that case 'gh issue create' may silently produce no issue URL (with exit code 0), so its output is validated instead.
       # Every failed create/close is retried after a back-off of at least a minute (with a jitter to not hit the limit again in lockstep
       # with other runs), re-checking the milestone first since the issue might have been created regardless of the failure.
+      # When the release branch has no milestone in the current repository (cut from the OSS branch), the issues go to the OSS repository milestone.
       - name: Create Dependency Upgrade Issues
         if: steps.compute-version.outputs.snapshot != 'true' && steps.update-versions.outputs.upgrade-titles != ''
         env:
@@ -259,8 +261,32 @@ jobs:
           DEPENDENCY_UPGRADE_LABEL: ${{ inputs.dependency-upgrade-label }}
           UPGRADE_TITLES: ${{ steps.update-versions.outputs.upgrade-titles }}
         run: |
+          # >>> resolve milestone repository
+          # An API failure must fail the step, not read as an absent milestone
+          hasMilestone() {
+            local number
+            number=$(gh api --paginate "repos/$1/milestones?state=open&per_page=100" --jq ".[] | select(.title == \"$MILESTONE\") | .number") ||
+              { echo "::error title=Cannot check milestone::Cannot check the $MILESTONE milestone in $1"; exit 1; }
+            [ -n "$number" ]
+          }
+
+          OSS_REPOSITORY=${GITHUB_REPOSITORY%-commercial}
+          if hasMilestone "$GITHUB_REPOSITORY"; then
+            MILESTONE_REPOSITORY=$GITHUB_REPOSITORY
+          elif [ "$OSS_REPOSITORY" != "$GITHUB_REPOSITORY" ] && hasMilestone "$OSS_REPOSITORY"; then
+            MILESTONE_REPOSITORY=$OSS_REPOSITORY
+            echo "::notice title=OSS milestone::No open $MILESTONE milestone in $GITHUB_REPOSITORY, creating the issues in $OSS_REPOSITORY"
+          elif [ "$OSS_REPOSITORY" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error title=No milestone::No open $MILESTONE milestone in $GITHUB_REPOSITORY nor in $OSS_REPOSITORY"
+            exit 1
+          else
+            echo "::error title=No milestone::No open $MILESTONE milestone in $GITHUB_REPOSITORY"
+            exit 1
+          fi
+          # <<< resolve milestone repository
+
           existingIssues() {
-            gh issue list --milestone "$MILESTONE" --state all --limit 1000 --json url,title,state
+            gh issue list -R "$MILESTONE_REPOSITORY" --milestone "$MILESTONE" --state all --limit 1000 --json url,title,state
           }
 
           existing=$(existingIssues)
@@ -278,14 +304,14 @@ jobs:
               elif [ -n "$issue" ]; then
                 issueUrl=${issue#* }
               else
-                issueUrl=$(gh issue create \
+                issueUrl=$(gh issue create -R "$MILESTONE_REPOSITORY" \
                   --title "$title" \
                   --body "" \
                   --label "$DEPENDENCY_UPGRADE_LABEL" \
                   --milestone "$MILESTONE") || true
               fi
 
-              if [[ $issueUrl =~ ^https://github\.com/.+/issues/[0-9]+$ ]] && gh issue close "$issueUrl" --reason completed; then
+              if [[ $issueUrl =~ ^https://github\.com/.+/issues/[0-9]+$ ]] && gh issue close -R "$MILESTONE_REPOSITORY" "$issueUrl" --reason completed; then
                 done=true
                 break
               fi
@@ -301,7 +327,7 @@ jobs:
 
           if [ ${#failedTitles[@]} -gt 0 ]; then
             for title in "${failedTitles[@]}"; do
-              echo "::error title=Issue not created::'$title' issue has to be created (and closed) manually in the $MILESTONE milestone"
+              echo "::error title=Issue not created::'$title' issue has to be created (and closed) manually in the $MILESTONE milestone of $MILESTONE_REPOSITORY"
             done
             exit 1
           fi

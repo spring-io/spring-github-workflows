@@ -13,10 +13,11 @@ on:
       GH_ACTIONS_REPO_TOKEN:
         required: true
 
-run-name: Cut Release Branch from ${{ github.ref_name }}
-
 env:
   GITHUB_TOKEN: ${{ secrets.GH_ACTIONS_REPO_TOKEN }}
+  # In an OSS repository, the release branch is created in its '-commercial' counterpart, which the release train builds from.
+  # The milestone is still created in the current repository.
+  TARGET_REPOSITORY: ${{ vars.COMMERCIAL != 'true' && format('{0}-commercial', github.repository) || github.repository }}
 
 jobs:
   cut-release-branch:
@@ -24,8 +25,10 @@ jobs:
 
     steps:
 
+      # Full history: a shallow push to another repository (the '-commercial' one) is rejected when it lacks the parent commit
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           show-progress: false
           token: ${{ env.GITHUB_TOKEN }}
 
@@ -53,11 +56,20 @@ jobs:
         env:
           RELEASE_VERSION: ${{ steps.compute-release-version.outputs.version }}
         run: |
-          if git ls-remote --exit-code --heads origin release/$RELEASE_VERSION
-          then
-            echo "::error title=Cannot cut release branch::Branch release/$RELEASE_VERSION already exists"
-            exit 1
-          fi
+          # Exit code 2 means no such branch; anything else but 0 means the repository cannot be accessed
+          status=0
+          git ls-remote --exit-code --heads "https://github.com/$TARGET_REPOSITORY.git" "release/$RELEASE_VERSION" > /dev/null || status=$?
+          case $status in
+            0)
+              echo "::error title=Cannot cut release branch::Branch release/$RELEASE_VERSION already exists in $TARGET_REPOSITORY"
+              exit 1
+              ;;
+            2) ;;
+            *)
+              echo "::error title=Cannot access repository::Cannot check release/$RELEASE_VERSION in $TARGET_REPOSITORY"
+              exit 1
+              ;;
+          esac
 
       - name: Create Milestone
         env:
@@ -80,4 +92,5 @@ jobs:
           git config --global user.name 'Spring Builds'
           git config --global user.email 'builds@springframework.org'
           git commit -am "Prepare release $RELEASE_VERSION"
-          git push --set-upstream origin release/$RELEASE_VERSION
+          # The checkout credentials (GH_ACTIONS_REPO_TOKEN) are persisted for any https://github.com/ repository
+          git push "https://github.com/$TARGET_REPOSITORY.git" "release/$RELEASE_VERSION"

@@ -47,6 +47,8 @@ Key conventions this pipeline assumes about the *calling* project (documented in
 - Everything downstream keys off `needs.release-version.outputs.releaseVersion`/`hotfix` — trace a value's origin by following `needs.<job>.outputs.*` back to `spring-find-release-version.yml`.
 
 `spring-cut-release-branch.yml` is the separate, simpler workflow that creates a new `release/<version>` branch + milestone from a ref (used when branching off a maintenance line, not part of the release chain above).
+Run in an OSS repository (`vars.COMMERCIAL != 'true'`), it pushes the release branch to the `<repo>-commercial` counterpart (the release train builds from there) and creates the milestone only in the OSS repository.
+`spring-update-release-train-versions.yml` then files its dependency upgrade issues for such a release branch into the OSS milestone, because the commercial repository has none.
 
 ## Other independent workflows
 
