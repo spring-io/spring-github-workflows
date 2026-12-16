@@ -13,7 +13,6 @@ jobs:
     steps:
 
       - name: Create Backport Issue
-        # Not SHA-pinned: the action downloads its jar from the release named by `github.action_ref`
-        uses: spring-io/backport-bot@v0.0.4
+        uses: spring-io/backport-bot@19d20bf1720e933685d083906389c9ba81e81d1b # v0.0.5
         with:
           token: ${{ secrets.GH_ACTIONS_REPO_TOKEN }}
