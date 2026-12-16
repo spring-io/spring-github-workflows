@@ -170,7 +170,7 @@ Since workflows triggered by Dependabot have access only to Dependabot secrets, 
 If it is not available, the workflow falls back to the `GITHUB_TOKEN`.
 
 #### Dependabot merge pull request workflow example:
-https://github.com/spring-io/spring-github-workflows/blob/521ac488abc90d961704030a9f7a0ea635dbddde/samples/merge-dependabot-pr.yml#L1-L13
+https://github.com/spring-io/spring-github-workflows/blob/322b76a5a6546887c158d4ac732af785b88368e8/samples/merge-dependabot-pr.yml#L1-L15
 
 ## Automatic cherry-pick workflow
 
