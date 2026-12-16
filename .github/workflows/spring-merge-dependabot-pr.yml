@@ -32,9 +32,13 @@ on:
         description: 'The arguments to pass to the gh pr merge command'
         required: false
         type: string
+    secrets:
+      GH_ACTIONS_REPO_TOKEN:
+        description: 'The token to edit and merge pull requests, so the merge commit triggers other workflows. Must be granted for Dependabot. Falls back to GITHUB_TOKEN'
+        required: false
 
 env:
-  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  GH_TOKEN: ${{ secrets.GH_ACTIONS_REPO_TOKEN || secrets.GITHUB_TOKEN }}
 
 jobs:
   merge-dependabot-pr:

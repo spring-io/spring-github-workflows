@@ -164,6 +164,11 @@ The `spring-merge-dependabot-pr` workflow does these modifications to the Depend
 
 The `mergeArguments` input of this workflow is applied to the `gh pr merge` command. 
 
+The optional `GH_ACTIONS_REPO_TOKEN` secret is used for all the GitHub operations of this workflow instead of the default `GITHUB_TOKEN`.
+This way the merge commit triggers other workflows (e.g. SNAPSHOT build or cherry-pick) in the repository, which is not the case for the `GITHUB_TOKEN`.
+Since workflows triggered by Dependabot have access only to Dependabot secrets, the `GH_ACTIONS_REPO_TOKEN` must be granted for the Dependabot scope of the repository.
+If it is not available, the workflow falls back to the `GITHUB_TOKEN`.
+
 #### Dependabot merge pull request workflow example:
 https://github.com/spring-io/spring-github-workflows/blob/521ac488abc90d961704030a9f7a0ea635dbddde/samples/merge-dependabot-pr.yml#L1-L13
 
