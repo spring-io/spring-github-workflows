@@ -65,14 +65,14 @@ jobs:
           # Block until the cancellation takes effect, so no subsequent step is performed
           gh run watch ${{ github.run_id }} -R ${{ github.repository }}
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ secrets.GH_ACTIONS_REPO_TOKEN }}
           show-progress: false
 
       - name: Compute Version
         id: compute-version
-        uses: spring-io/spring-release-actions/compute-version@0.0.9
+        uses: spring-io/spring-release-actions/compute-version@967a8de4659c4273a82bcb098d73c2330c015254 # 0.0.9
 
       - name: Update Libraries Versions Catalog
         id: update-versions

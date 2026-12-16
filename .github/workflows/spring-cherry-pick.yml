@@ -42,7 +42,7 @@ jobs:
           # Block until the cancellation takes effect, so no subsequent step is performed
           gh run watch ${{ github.run_id }} -R ${{ github.repository }}
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ env.GITHUB_TOKEN }}
           show-progress: false

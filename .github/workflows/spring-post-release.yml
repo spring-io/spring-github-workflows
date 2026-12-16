@@ -25,7 +25,7 @@ jobs:
     steps:
 
       # Full history + a push-capable token, needed by "Merge Release Tag into Dev Branch" below.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ env.GITHUB_TOKEN }}
           fetch-depth: 0
@@ -101,7 +101,7 @@ jobs:
           EOF
 
       - name: Generate Changelog
-        uses: spring-io/github-changelog-generator@v0.0.14
+        uses: spring-io/github-changelog-generator@f7d7a87a3e7c627ecb8c26cf086c38ac5a939721 # v0.0.14
         with:
           milestone: ${{ env.MILESTONE }}
           token: ${{ env.GITHUB_TOKEN }}
@@ -121,13 +121,13 @@ jobs:
 
       - name: Close Milestone
         if: ${{ vars.COMMERCIAL != 'true' }}
-        uses: spring-io/spring-release-actions/close-milestone@0.0.9
+        uses: spring-io/spring-release-actions/close-milestone@967a8de4659c4273a82bcb098d73c2330c015254 # 0.0.9
         with:
           version: ${{ env.MILESTONE }}
 
       - name: Announce Release in Chat
         if: ${{ vars.COMMERCIAL != 'true' && env.CHAT_WEBHOOK_URL }}
-        uses: spring-io/spring-release-actions/announce-on-gchat@0.0.9
+        uses: spring-io/spring-release-actions/announce-on-gchat@967a8de4659c4273a82bcb098d73c2330c015254 # 0.0.9
         with:
           gchat-webhook-url: ${{ env.CHAT_WEBHOOK_URL }}
           version: ${{ env.MILESTONE }}
@@ -136,13 +136,13 @@ jobs:
 
       - id: support-window
         if: ${{ env.HOTFIX != 'true' && !contains(env.MILESTONE, '-') }}
-        uses: spring-io/spring-release-actions/compute-support-window@0.0.9
+        uses: spring-io/spring-release-actions/compute-support-window@967a8de4659c4273a82bcb098d73c2330c015254 # 0.0.9
         with:
           version: ${{ env.MILESTONE }}
 
       - id: next-snapshot
         if: ${{ env.HOTFIX != 'true' && steps.support-window.outputs.support-type != 'eol' }}
-        uses: spring-io/spring-release-actions/compute-next-snapshot@0.0.9
+        uses: spring-io/spring-release-actions/compute-next-snapshot@967a8de4659c4273a82bcb098d73c2330c015254 # 0.0.9
         with:
           version: ${{ env.MILESTONE }}
 
@@ -186,7 +186,7 @@ jobs:
       - id: next-milestone
         if: ${{ env.HOTFIX != 'true' && !contains(env.MILESTONE, '-') && steps.support-window.outputs.support-type != 'eol' }}
         continue-on-error: true
-        uses: spring-io/spring-release-actions/compute-next-version@0.0.9
+        uses: spring-io/spring-release-actions/compute-next-version@967a8de4659c4273a82bcb098d73c2330c015254 # 0.0.9
         with:
           version: ${{ env.MILESTONE }}
 

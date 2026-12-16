@@ -21,11 +21,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           show-progress: false
 
-      - uses: spring-io/spring-release-actions/count-open-issues@0.0.9
+      - uses: spring-io/spring-release-actions/count-open-issues@967a8de4659c4273a82bcb098d73c2330c015254 # 0.0.9
         id: count-open-issues
         with:
           milestone: ${{ inputs.milestone }}

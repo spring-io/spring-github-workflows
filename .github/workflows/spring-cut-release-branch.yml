@@ -26,7 +26,7 @@ jobs:
     steps:
 
       # Full history: a shallow push to another repository (the '-commercial' one) is rejected when it lacks the parent commit
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           show-progress: false
@@ -34,7 +34,7 @@ jobs:
 
       - name: Compute Version
         id: compute-version
-        uses: spring-io/spring-release-actions/compute-version@0.0.9
+        uses: spring-io/spring-release-actions/compute-version@967a8de4659c4273a82bcb098d73c2330c015254 # 0.0.9
 
       - name: Compute Release Version
         id: compute-release-version

@@ -64,13 +64,13 @@ jobs:
       buildNumber: ${{ steps.build-name.outputs.buildNumber }}
     steps:
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ secrets.GH_ACTIONS_REPO_TOKEN }}
           show-progress: false
 
       - name: Set up JDK
-        uses: actions/setup-java@v6.3.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 24
@@ -78,7 +78,7 @@ jobs:
 
       - name: Compute Version
         id: compute-version
-        uses: spring-io/spring-release-actions/compute-version@0.0.9
+        uses: spring-io/spring-release-actions/compute-version@967a8de4659c4273a82bcb098d73c2330c015254 # 0.0.9
 
       - name: Evaluate Build Name
         id: build-name
@@ -105,14 +105,14 @@ jobs:
 
       - name: Capture Test Results
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results
           path: '**/target/surefire-reports/*.*'
           retention-days: 3
 
       - name: Publish
-        uses: spring-io/artifactory-deploy-action@v0.0.8
+        uses: spring-io/artifactory-deploy-action@860632611280011966e3f460520dca3733bd9a93 # v0.0.8
         with:
           uri: ${{ inputs.artifactoryUrl }}
           project: ${{ inputs.artifactoryProjectKey }}

@@ -31,11 +31,11 @@ jobs:
   docs-build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           show-progress: false
 
-      - uses: spring-io/spring-gradle-build-action@v2
+      - uses: spring-io/spring-gradle-build-action@99a2aa4bd02e3a216fdbc574e256ec860f791d4c # v2.0.7
 
       - name: Set up refname build
         if: inputs.build-refname
@@ -51,7 +51,7 @@ jobs:
         run: cp -rf build/antora/inject-collector-cache-config-extension/.cache build/site/
 
       - name: Publish Docs
-        uses: spring-io/spring-doc-actions/rsync-antora-reference@v0.0.22
+        uses: spring-io/spring-doc-actions/rsync-antora-reference@415e2b11a766ba64799fffb5c97a4f7e17f677cf # v0.0.22
         with:
           docs-username: ${{ secrets.DOCS_USERNAME }}
           docs-host: ${{ secrets.DOCS_HOST }}
@@ -59,7 +59,7 @@ jobs:
           docs-ssh-host-key: ${{ secrets.DOCS_SSH_HOST_KEY }}
 
       - name: Bust Cloudflare Cache
-        uses: spring-io/spring-doc-actions/bust-cloudflare-antora-cache@v0.0.22
+        uses: spring-io/spring-doc-actions/bust-cloudflare-antora-cache@415e2b11a766ba64799fffb5c97a4f7e17f677cf # v0.0.22
         with:
           context-root: ${{ github.event.repository.name }}
           cloudflare-zone-id: ${{ secrets.CLOUDFLARE_ZONE_ID }}
