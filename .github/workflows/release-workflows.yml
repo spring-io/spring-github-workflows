@@ -37,9 +37,18 @@ jobs:
           releaseVersion=v$((latestRelease + 1))
           echo "Target Release Version: $releaseVersion"
 
-          # 3. Replace @main with @releaseVersion
-          for file in .github/workflows/*.yml .github/actions/*/action.yml; do 
-            sed -i -E "s|(uses: spring-io/spring-github-workflows/\.github/actions/)([^@[:space:]\r]+)@main|\1\2@$releaseVersion|g" "$file"
+          # 3. Pin own actions to the current main commit SHA.
+          # The release commit cannot carry its own SHA, but the actions there are the same as in its parent:
+          # the release commit changes only the own action references in the workflows.
+          # That holds only while no action references another own action:
+          # such a nested reference would stay @main in the parent commit.
+          if grep -rEq "uses: spring-io/spring-github-workflows/\.github/actions/" .github/actions; then
+            echo "::error title=Nested Own Action::Own actions must not reference other own actions, they cannot be pinned to a SHA"
+            exit 1
+          fi
+          actionsSha=$(git rev-parse HEAD)
+          for file in .github/workflows/*.yml; do
+            sed -i -E "s|(uses: spring-io/spring-github-workflows/\.github/actions/)([^@[:space:]\r]+)@main|\1\2@$actionsSha # $releaseVersion|g" "$file"
           done
 
           # 4. Commit, Tag, and Push the Release atomically
@@ -48,8 +57,8 @@ jobs:
           git push origin refs/tags/"$releaseVersion" HEAD:main
 
           # 5. Revert back to @main for development
-          for file in .github/workflows/*.yml .github/actions/*/action.yml; do 
-            sed -i -E "s|(uses: spring-io/spring-github-workflows/\.github/actions/)([^@[:space:]\r]+)@$releaseVersion|\1\2@main|g" "$file"
+          for file in .github/workflows/*.yml; do
+            sed -i -E "s|(uses: spring-io/spring-github-workflows/\.github/actions/)([^@[:space:]\r]+)@$actionsSha # $releaseVersion|\1\2@main|g" "$file"
           done
 
           # 6. Commit and Push next dev iteration safely
