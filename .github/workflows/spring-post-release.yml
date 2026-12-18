@@ -2,12 +2,6 @@ name: Perform Post Release Procedures
 
 on:
   workflow_call:
-    inputs:
-      preview:
-        description: 'True if this is a preview release'
-        required: false
-        type: string
-        default: 'false'
 
     secrets:
       SPRING_RELEASE_CHAT_WEBHOOK_URL:
