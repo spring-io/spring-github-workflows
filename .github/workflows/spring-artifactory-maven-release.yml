@@ -95,7 +95,7 @@ jobs:
 
       - name: Dispatch Workflow
         timeout-minutes: 60
-        uses: spring-io/spring-github-workflows/.github/actions/spring-dispatch-workflow-and-wait@main
+        uses: spring-io/spring-github-workflows/.github/actions/spring-dispatch-workflow-and-wait@9094ad2ecfda1ed287112f46ab193fb1de55ed00 # v8
         with:
           workflow: ${{ inputs.verifyStagedWorkflow }}
           token: ${{ secrets.GITHUB_TOKEN }}

@@ -27,7 +27,7 @@ jobs:
 
       - name: Compute next scheduled milestone
         id: milestone
-        uses: spring-io/spring-github-workflows/.github/actions/spring-compute-milestone-to-release@main
+        uses: spring-io/spring-github-workflows/.github/actions/spring-compute-milestone-to-release@9094ad2ecfda1ed287112f46ab193fb1de55ed00 # v8
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

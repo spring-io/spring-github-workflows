@@ -78,7 +78,7 @@ jobs:
       - name: Build and Publish
         id: build-and-publish
         timeout-minutes: 60
-        uses: spring-io/spring-github-workflows/.github/actions/spring-artifactory-gradle-build@main
+        uses: spring-io/spring-github-workflows/.github/actions/spring-artifactory-gradle-build@9094ad2ecfda1ed287112f46ab193fb1de55ed00 # v8
         with:
           releaseVersion: ${{ inputs.releaseVersion }}
           gradleTasks: ${{ inputs.gradleTasks }}
@@ -93,6 +93,6 @@ jobs:
 
       - name: Notify Failure in Chat
         if: ${{ failure() && env.NOTIFICATIONS_CHAT_WEBHOOK_URL }}
-        uses: spring-io/spring-github-workflows/.github/actions/spring-failure-to-gchat@main
+        uses: spring-io/spring-github-workflows/.github/actions/spring-failure-to-gchat@9094ad2ecfda1ed287112f46ab193fb1de55ed00 # v8
         with:
           gchat-webhook-url: ${{ env.NOTIFICATIONS_CHAT_WEBHOOK_URL }}
