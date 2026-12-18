@@ -7,7 +7,8 @@ The `artifactoryUrl` is `https://repo.spring.io` by default.
 The `targetRepository` is `libs-snapshot-local` by default.
 The buildName for build-info is based on the repository name and `releaseVersion` input (if provided).
 Otherwise the `github.ref_name` is used if it is not `main`.
-When `github.ref_name` is `main`, the `version` is read from gradle.properties and last number is replaced with `x`.'
+When `github.ref_name` is `main`, the `version` is read from gradle.properties and last number is replaced with `x`.
+When `mavenCentralMirrorUrl` is provided, Maven Central is resolved through that mirror with the Artifactory credentials.'
 
 inputs:
   artifactoryUrl:
@@ -37,6 +38,9 @@ inputs:
   gpgPassphrase:
     description: 'Passphrase of the signing key'
     required: false
+  mavenCentralMirrorUrl:
+    description: 'The Maven Central mirror URL, accessed with the Artifactory credentials. No mirror when empty'
+    required: false
 
 outputs:
   buildName:
@@ -52,7 +56,13 @@ runs:
 
     - uses: spring-io/spring-gradle-build-action@99a2aa4bd02e3a216fdbc574e256ec860f791d4c # v2.0.7
 
-    - uses: spring-io/spring-github-workflows/.github/actions/spring-gradle-maven-proxy@main
+    - name: Set up Maven Central mirror
+      if: ${{ inputs.mavenCentralMirrorUrl && inputs.artifactoryUsername }}
+      uses: spring-io/maven-central-mirror-action/.github/actions/maven-central-mirror@49515bbafbcf7a8737aac47f7c9afa53106379a6 # v0.0.1
+      with:
+        url: ${{ inputs.mavenCentralMirrorUrl }}
+        username: ${{ inputs.artifactoryUsername }}
+        password: ${{ inputs.artifactoryPassword }}
 
     - name: Compute Version
       id: compute-version
